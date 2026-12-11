@@ -70,14 +70,21 @@ namespace PredictionApp
       try
       {
         //TODO: Pozvati sql upit za učitavanje utakmica iz baze podataka sa zadatim filterima (ne zaboraviti osvježiti grid)
-        string sql = @"SELECT Match.*, home.Name homeTeam, away.Name awayTeam 
-          FROM Match
-          LEFT OUTER JOIN Team home ON Match.HomeTeamId = home.Id
-          LEFT OUTER JOIN Team away ON Match.AwayTeamId = away.Id 
-      WHERE (HomeTeamId = @klubId OR AwayTeamId = @klubId OR @klubId IS NULL)";
+        string sql = @"SELECT m.id, t1.Name AS HomeTeam, t2.Name AS AwayTeam, m.MatchDate,
+           m.ProbHomeWin * 100 ProbHomeWin,
+           m.ProbAwayWin * 100 ProbAwayWin,
+           (1 - m.ProbHomeWin - m.ProbAwayWin) * 100 ProbDraw
+        FROM Match m
+        LEFT OUTER JOIN Team t1 ON m.HomeTeamId = t1.Id
+        LEFT OUTER JOIN Team t2 ON m.AwayTeamId = t2.Id
+        WHERE (m.HomeTeamId = @klubId OR m.AwayTeamId = @klubId OR @klubId IS NULL)
+          AND (m.MatchDate >= @dateFrom OR @dateFrom IS NULL)
+          AND (m.MatchDate <= @dateTo OR @dateTo IS NULL)
+          AND (t1.Name LIKE CONCAT('%',@text,'%') OR t2.Name LIKE CONCAT('%',@text,'%') OR @text IS NULL)
+        ORDER BY m.MatchDate;";
         using(var conn = new SqlConnection(Properties.Settings.Default.connectionString))
         {
-          var utakmice = conn.Query<Match>(sql, new { klubId });
+          var utakmice = conn.Query<Match>(sql, new { klubId, dateFrom, dateTo, text });
           dgvUtakmice.DataSource = utakmice;
         }
       }
